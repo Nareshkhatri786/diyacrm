@@ -50,15 +50,15 @@ class CrmSiteVisitDesk(models.TransientModel):
         return "".join(filter(str.isdigit, self.phone or ""))[-10:]
 
     def _find_lead(self, digits):
-        """Search lead with active_test=False so inactive/lost leads are found too."""
-        lead = self.env["crm.lead"].find_lead_by_phone(
+        """Search lead with sudo & active_test=False so inactive/other-owner leads are found too."""
+        lead = self.env["crm.lead"].sudo().find_lead_by_phone(
             digits,
             company_id=self.company_id.id if self.company_id else None,
             active_test=False
         )
         if lead:
             return lead
-        leads = self.env["crm.lead"].with_context(active_test=False).search([
+        leads = self.env["crm.lead"].sudo().with_context(active_test=False).search([
             ("phone", "ilike", digits)
         ], order="id desc")
         if self.company_id:
@@ -85,10 +85,15 @@ class CrmSiteVisitDesk(models.TransientModel):
         matched = self._find_lead(digits)
 
         if matched:
+            matched = matched.sudo()
             self.is_existing = True
-            self.existing_lead_id = matched.id
+            # Only bind Many2one field if current user has read access to this lead
+            can_read = bool(self.env["crm.lead"].with_context(active_test=False).search_count([
+                ("id", "=", matched.id)
+            ]))
+            self.existing_lead_id = matched.id if can_read else False
             self.visitor_name = matched.name
-            if matched.company_id:
+            if matched.company_id and matched.company_id in self.env.user.company_ids:
                 self.company_id = matched.company_id.id
             if matched.user_id:
                 self.user_id = matched.user_id.id
@@ -158,6 +163,7 @@ class CrmSiteVisitDesk(models.TransientModel):
         project_name = self.company_id.name or ""
 
         if lead:
+            lead = lead.sudo()
             _logger.info("Site Visit Desk: Check-in lead #%s (%s) phone=%s",
                          lead.id, lead.name, clean_phone)
             update_vals = {
@@ -176,7 +182,7 @@ class CrmSiteVisitDesk(models.TransientModel):
                 update_vals["description"] = new_desc
             lead.with_context(active_test=False).write(update_vals)
 
-            open_sv = self.env["mail.activity"].search([
+            open_sv = self.env["mail.activity"].sudo().search([
                 ("res_model", "=", "crm.lead"),
                 ("res_id", "=", lead.id),
                 "|",
@@ -202,7 +208,7 @@ class CrmSiteVisitDesk(models.TransientModel):
                 "priority": prio_value,
                 "description": desc,
             }
-            lead = self.env["crm.lead"].create(lead_vals)
+            lead = self.env["crm.lead"].sudo().create(lead_vals)
 
         # Build chatter note with Markup
         notes_html = (
@@ -251,7 +257,21 @@ class CrmSiteVisitDesk(models.TransientModel):
 
         # Trigger WhatsApp
         _logger.info("Site Visit Desk: Firing WhatsApp for lead #%s", lead.id)
-        lead.with_context(active_test=False).send_site_visit_whatsapp()
+        lead.sudo().with_context(active_test=False).send_site_visit_whatsapp()
+
+        # Only redirect to lead form if current user has read access to this lead
+        can_open_lead = bool(self.env["crm.lead"].search_count([("id", "=", lead.id)]))
+        next_action = (
+            {
+                "type": "ir.actions.act_window",
+                "res_model": "crm.lead",
+                "res_id": lead.id,
+                "views": [(False, "form")],
+                "target": "current",
+            }
+            if can_open_lead
+            else {"type": "ir.actions.act_window_close"}
+        )
 
         return {
             "type": "ir.actions.client",
@@ -261,12 +281,6 @@ class CrmSiteVisitDesk(models.TransientModel):
                 "message": _("Visit recorded & WhatsApp sent to %s") % clean_phone,
                 "type": "success",
                 "sticky": False,
-                "next": {
-                    "type": "ir.actions.act_window",
-                    "res_model": "crm.lead",
-                    "res_id": lead.id,
-                    "views": [(False, "form")],
-                    "target": "current",
-                },
+                "next": next_action,
             },
         }

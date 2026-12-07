@@ -218,14 +218,15 @@ class CrmLead(models.Model):
         company_id = self.company_id.id if self.company_id else self.env.company.id
         existing = self.find_lead_by_phone(self.phone, company_id=company_id, exclude_id=self._origin.id, active_test=True)
         if existing:
+            existing_sudo = existing.sudo()
             base_url = self.env["ir.config_parameter"].sudo().get_param("web.base.url") or ""
-            opp_url = base_url + "/odoo/crm/" + str(existing.id)
+            opp_url = base_url + "/odoo/crm/" + str(existing_sudo.id)
             return {
                 "warning": {
                     "title": _("Duplicate Phone Number"),
                     "message": "This phone number (%s) already exists in your company!\n\nOpportunity : %s\nSalesperson : %s\nStage : %s\nCompany : %s\n\nDirect Link : %s" % (
-                        self.phone, existing.name or "-", existing.user_id.name or "Unassigned",
-                        existing.stage_id.name or "-", existing.company_id.name or "-", opp_url
+                        self.phone, existing_sudo.name or "-", existing_sudo.user_id.name or "Unassigned",
+                        existing_sudo.stage_id.name or "-", existing_sudo.company_id.name or "-", opp_url
                     )
                 }
             }
@@ -278,11 +279,12 @@ class CrmLead(models.Model):
                 company_id = vals.get("company_id") or self.env.company.id
                 existing = self.find_lead_by_phone(vals["phone"], company_id=company_id, active_test=True)
                 if existing:
+                    existing_sudo = existing.sudo()
                     base_url = self.env["ir.config_parameter"].sudo().get_param("web.base.url") or ""
-                    opp_url = base_url + "/odoo/crm/" + str(existing.id)
+                    opp_url = base_url + "/odoo/crm/" + str(existing_sudo.id)
                     raise UserError(_("Duplicate Phone Number Detected!\n\nThis phone number (%s) already exists in your company!\n\nOpportunity : %s\nSalesperson : %s\nStage : %s\nCompany : %s\n\nDirect Link : %s") % (
-                        vals["phone"], existing.name or "-", existing.user_id.name or "Unassigned",
-                        existing.stage_id.name or "-", existing.company_id.name or "-", opp_url
+                        vals["phone"], existing_sudo.name or "-", existing_sudo.user_id.name or "Unassigned",
+                        existing_sudo.stage_id.name or "-", existing_sudo.company_id.name or "-", opp_url
                     ))
         return super().create(vals_list)
 
@@ -295,11 +297,12 @@ class CrmLead(models.Model):
                 company_id = vals.get("company_id") or record.company_id.id
                 existing = self.find_lead_by_phone(vals["phone"], company_id=company_id, exclude_id=record.id, active_test=True)
                 if existing:
+                    existing_sudo = existing.sudo()
                     base_url = self.env["ir.config_parameter"].sudo().get_param("web.base.url") or ""
-                    opp_url = base_url + "/odoo/crm/" + str(existing.id)
+                    opp_url = base_url + "/odoo/crm/" + str(existing_sudo.id)
                     raise UserError(_("Duplicate Phone Number Detected!\n\nThis phone number (%s) already exists in your company!\n\nOpportunity : %s\nSalesperson : %s\nStage : %s\nCompany : %s\n\nDirect Link : %s") % (
-                        vals["phone"], existing.name or "-", existing.user_id.name or "Unassigned",
-                        existing.stage_id.name or "-", existing.company_id.name or "-", opp_url
+                        vals["phone"], existing_sudo.name or "-", existing_sudo.user_id.name or "Unassigned",
+                        existing_sudo.stage_id.name or "-", existing_sudo.company_id.name or "-", opp_url
                     ))
         return super().write(vals)
 
