@@ -172,7 +172,7 @@ class CrmSiteVisitDesk(models.TransientModel):
             }
             if not lead.active:
                 update_vals["active"] = True
-            if self.user_id and not lead.user_id:
+            if self.user_id:
                 update_vals["user_id"] = self.user_id.id
             if self.notes:
                 existing_desc = lead.description or ""
