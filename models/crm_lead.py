@@ -283,6 +283,22 @@ class CrmLead(models.Model):
             normalized = normalize_lead_phone(vals["phone"])
             if normalized:
                 vals["phone"] = normalized
+        # Auto-assign to active user working on the lead if currently unassigned or assigned to an archived user
+        if (
+            "user_id" not in vals
+            and not self.env.su
+            and self.env.user
+            and self.env.user.id not in (SUPERUSER_ID, 1)
+            and self.env.user.active
+            and not self.env.user.share
+        ):
+            needs_reassign = self.filtered(lambda r: not r.user_id or not r.user_id.active)
+            if needs_reassign:
+                other_leads = self - needs_reassign
+                res = super(CrmLead, needs_reassign).write(dict(vals, user_id=self.env.user.id))
+                if other_leads:
+                    super(CrmLead, other_leads).write(vals)
+                return res
         return super().write(vals)
 
     def web_save(self, vals, specification):

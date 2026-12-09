@@ -16,6 +16,7 @@ class CrmSiteVisitDesk(models.TransientModel):
     company_id = fields.Many2one("res.company", string="Project", required=True,
                                  default=lambda self: self.env.company)
     user_id = fields.Many2one("res.users", string="Sales Executive",
+                              domain=[("share", "=", False), ("active", "=", True)],
                               default=lambda self: self.env.user)
     unit_type = fields.Selection([
         ("2bhk", "2 BHK"),
@@ -95,8 +96,9 @@ class CrmSiteVisitDesk(models.TransientModel):
             self.visitor_name = matched.name
             if matched.company_id and matched.company_id in self.env.user.company_ids:
                 self.company_id = matched.company_id.id
-            if matched.user_id:
-                self.user_id = matched.user_id.id
+            # Keep self.user_id as current active user (do NOT overwrite with old/archived salesperson)
+            if not self.user_id or not self.user_id.active:
+                self.user_id = self.env.user.id
 
             prio = matched.priority if hasattr(matched, "priority") else "0"
             if prio in ("2", "3"):
@@ -157,7 +159,8 @@ class CrmSiteVisitDesk(models.TransientModel):
         prio_label = prio_label_map.get(self.lead_priority, "Warm")
 
         lead = self._find_lead(digits)
-        exec_name = self.user_id.name if self.user_id else self.env.user.name
+        exec_user = self.user_id if (self.user_id and self.user_id.active) else self.env.user
+        exec_name = exec_user.name
         visit_str = (self.visit_date.strftime("%d-%b-%Y %I:%M %p")
                      if self.visit_date else "Now")
         project_name = self.company_id.name or ""
@@ -169,11 +172,10 @@ class CrmSiteVisitDesk(models.TransientModel):
             update_vals = {
                 "stage_id": stage_5.id,
                 "priority": prio_value,
+                "user_id": exec_user.id,
             }
             if not lead.active:
                 update_vals["active"] = True
-            if self.user_id:
-                update_vals["user_id"] = self.user_id.id
             if self.notes:
                 existing_desc = lead.description or ""
                 new_desc = "[" + visit_str + "] Site Visit Notes:\n" + self.notes
@@ -202,7 +204,7 @@ class CrmSiteVisitDesk(models.TransientModel):
                 "name": (self.visitor_name or "").strip() or ("Walk-in (" + digits + ")"),
                 "phone": clean_phone,
                 "company_id": self.company_id.id,
-                "user_id": self.user_id.id if self.user_id else self.env.user.id,
+                "user_id": exec_user.id,
                 "stage_id": stage_5.id,
                 "type": "opportunity",
                 "priority": prio_value,
@@ -249,7 +251,7 @@ class CrmSiteVisitDesk(models.TransientModel):
                     activity_type_id=call_type.id,
                     date_deadline=self.follow_up_date,
                     summary=self.follow_up_note or "Site Visit Follow-up Call",
-                    user_id=self.user_id.id if self.user_id else self.env.user.id,
+                    user_id=exec_user.id,
                     note=Markup("<p>Site Visit done on {}. {}</p>").format(visit_str, fu_note),
                 )
                 _logger.info("Follow-up Call activity created for lead #%s on %s",

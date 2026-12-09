@@ -29,6 +29,14 @@ class MailActivity(models.Model):
 
         for lead in site_visit_leads:
             try:
+                if (
+                    self.env.user
+                    and self.env.user.active
+                    and not self.env.user.share
+                    and self.env.user.id != 1
+                    and (not lead.user_id or not lead.user_id.active)
+                ):
+                    lead.sudo().write({'user_id': self.env.user.id})
                 lead.action_complete_site_visit()
             except Exception as e:
                 _logger.error("Error in action_complete_site_visit for lead #%s: %s", lead.id, e)
