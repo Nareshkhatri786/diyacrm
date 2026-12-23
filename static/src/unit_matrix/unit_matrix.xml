@@ -202,7 +202,7 @@
                                             <div class="fw-bold text-primary mb-1">
                                                 <i class="fa fa-arrows-alt me-1"/> <t t-esc="unit.size"/> Sq. Yards
                                             </div>
-                                            <div class="text-dark small text-truncate">
+                                            <div t-if="unit.facing" class="text-dark small text-truncate">
                                                 <t t-if="unit.facing === 'garden_view'"><i class="fa fa-tree text-success me-1"/> Garden View</t>
                                                 <t t-elif="unit.facing === 'main_road'"><i class="fa fa-road text-primary me-1"/> Main Road</t>
                                                 <t t-elif="unit.facing === 'internal_road'"><i class="fa fa-compass text-secondary me-1"/> Internal Road</t>

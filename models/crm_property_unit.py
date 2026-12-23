@@ -49,15 +49,21 @@ class CrmPropertyUnit(models.Model):
     ], string="Floor", required=True, default="01", tracking=True)
     size_sq_yard = fields.Selection([
         ("146", "146 Sq. Yards"),
+        ("230", "230 Sq. Yards"),
+        ("240", "240 Sq. Yards"),
+        ("242", "242 Sq. Yards"),
         ("265", "265 Sq. Yards"),
         ("270", "270 Sq. Yards"),
         ("275", "275 Sq. Yards"),
         ("285", "285 Sq. Yards"),
         ("295", "295 Sq. Yards"),
+        ("298", "298 Sq. Yards"),
         ("315", "315 Sq. Yards"),
+        ("318", "318 Sq. Yards"),
         ("320", "320 Sq. Yards"),
         ("380", "380 Sq. Yards"),
         ("400", "400 Sq. Yards"),
+        ("436", "436 Sq. Yards"),
     ], string="Size (Sq. Yards)", required=True, tracking=True)
     facing = fields.Selection([
         ("main_road", "Main Road"),
@@ -68,7 +74,7 @@ class CrmPropertyUnit(models.Model):
         ("plot_facing", "Plot Facing"),
         ("road_facing", "Road Facing"),
         ("main_entry", "Main Entry"),
-    ], string="Facing", required=True, default="main_road", tracking=True)
+    ], string="Facing", required=False, default=False, tracking=True)
     location_charge = fields.Boolean(string="Location Charge (PLC)", default=False, tracking=True)
     status = fields.Selection([
         ("available", "Open / Available"),
@@ -198,8 +204,8 @@ class CrmPropertyUnit(models.Model):
                         "floor": u.floor,
                         "floor_label": floor_dict.get(u.floor, f"Floor {u.floor}"),
                         "size": u.size_sq_yard,
-                        "facing": u.facing,
-                        "facing_label": facing_dict.get(u.facing, u.facing),
+                        "facing": u.facing or "",
+                        "facing_label": facing_dict.get(u.facing, u.facing) if u.facing else "",
                         "plc": u.location_charge,
                         "status": u.status,
                         "buyer": u.customer_name or (u.booking_lead_id.contact_name if u.booking_lead_id else "") or "",
